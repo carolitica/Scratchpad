@@ -11,9 +11,18 @@ Scratchpad comes in three forms that share one page, `Scratchpad/Web/index.html`
 
 Requires Xcode 16 or later, iOS 17 or later, and macOS 14 or later.
 
-1. Open `Scratchpad.xcodeproj`. Under the Scratchpad target's **Signing & Capabilities**, choose your team (a paid Apple Developer account is needed for iCloud).
-2. If the bundle ID `com.carolitica.scratchpad` or the iCloud container `iCloud.com.carolitica.scratchpad` is taken, change both: the bundle ID in build settings, the container in `Config/Scratchpad-*.entitlements`.
-3. Pick an iPhone, the simulator or **My Mac**, then Run.
+1. Open `Scratchpad.xcodeproj`. Under the Scratchpad target's **Signing & Capabilities**, choose your team.
+2. Pick **My Mac** (or an iPhone simulator) and Run. For a real iPhone, plug it in and trust the Mac first, so Xcode can register it with your team.
+
+Out of the box the app has no iCloud capability, so it signs like any plain app and notes stay on each device.
+
+### Turning on iCloud sync
+
+Needs a paid Apple Developer account, and for iPhone, the iPhone registered with your team (step 2 above).
+
+1. In **Signing & Capabilities**, click **+ Capability** and add **iCloud**. Tick **CloudKit**, then under Containers click **+** and create `iCloud.com.carolitica.scratchpad` (or any `iCloud.` name).
+2. Click **+ Capability** again and add **Background Modes**, then tick **Remote notifications** (iPhone).
+3. Run again. SwiftData starts syncing notes through iCloud with no code change.
 
 ### How the app and the page talk
 

@@ -89,9 +89,9 @@ struct NoteWebView: PlatformViewRepresentable {
         }
 
         /// What the page shows under the notes list once everything is saved.
-        static var storageLabel: String {
-            FileManager.default.ubiquityIdentityToken != nil ? "Synced with iCloud" : "Saved on this device"
-        }
+        /// Neutral on purpose: whether iCloud is on depends on the signing setup
+        /// (see README, "Turning on iCloud sync").
+        static var storageLabel: String { "Saved" }
     }
 
     /// The content controller keeps a strong reference to its handlers; this breaks the cycle.

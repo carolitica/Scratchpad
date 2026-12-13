@@ -3,9 +3,10 @@ import SwiftData
 
 @main
 struct ScratchpadApp: App {
-    /// Notes live in SwiftData. With the iCloud capability (CloudKit) enabled, SwiftData mirrors
-    /// them to the person's private iCloud database, so iPhone and Mac stay in step.
-    /// Without it (for example, signing with a free Apple account), notes stay on this device.
+    /// Notes live in SwiftData. Out of the box the app has no iCloud capability, so it signs
+    /// like any plain app and notes stay on this device. Once iCloud (CloudKit) is turned on in
+    /// Signing & Capabilities, SwiftData mirrors notes to the person's private iCloud database
+    /// with no code change, so iPhone and Mac stay in step.
     let container: ModelContainer = {
         let schema = Schema([Note.self])
         do {
