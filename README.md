@@ -2,7 +2,25 @@
 
 A simple notes app with the look of the original iPhone Notes app: yellow legal-pad paper, a handwriting-style font and glossy tan toolbars.
 
-It's one self-contained `index.html` with no build step and no dependencies apart from the Patrick Hand font from Google Fonts. To run it, open `index.html` in a browser.
+Scratchpad comes in three forms that share one page, `Scratchpad/Web/index.html`:
+
+- **Web:** a Claude artifact (plain HTML, CSS and JavaScript, no build step). Open `Scratchpad/Web/index.html` in a browser to try it.
+- **iPhone/iPad and Mac:** a SwiftUI app (`Scratchpad.xcodeproj`, one multiplatform target) that shows the same page in a web view and stores notes in SwiftData, synced through iCloud (CloudKit).
+
+## Building the apps
+
+Requires Xcode 16 or later, iOS 17 or later, and macOS 14 or later.
+
+1. Open `Scratchpad.xcodeproj`. Under the Scratchpad target's **Signing & Capabilities**, choose your team (a paid Apple Developer account is needed for iCloud).
+2. If the bundle ID `com.carolitica.scratchpad` or the iCloud container `iCloud.com.carolitica.scratchpad` is taken, change both: the bundle ID in build settings, the container in `Config/Scratchpad-*.entitlements`.
+3. Pick an iPhone, the simulator or **My Mac**, then Run.
+
+### How the app and the page talk
+
+- Page → app: `window.webkit.messageHandlers.scratchpad.postMessage({op, …})`, where `op` is `ready`, `set` (id, text, d, t), `delete` (id) or `copy` (text).
+- App → page: `window.__scratchpadSnapshot(notes, label)`, sent after `ready` and whenever stored notes change, including changes that arrive from iCloud.
+
+The bundled Patrick Hand font is under the SIL Open Font License (`Scratchpad/Web/PatrickHand-OFL.txt`).
 
 ## Features
 
