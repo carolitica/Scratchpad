@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Legal pad notes</title>
-<meta name="claude:search" content="A skeuomorphic notes app styled like a yellow legal pad, in the spirit of early smartphone notes apps. Create, edit, browse and delete notes written in a marker-style handwriting font on ruled yellow paper with a red margin, under a glossy tan toolbar. Notes are saved in this browser.">
+<meta name="claude:search" content="A skeuomorphic notes app styled like a yellow legal pad, in the spirit of early smartphone notes apps. Create, edit, browse and delete notes written in a marker-style handwriting font on ruled yellow paper with a red margin, under a glossy tan toolbar. Notes sync privately across devices through the viewer's Claude account, with a copy kept in the browser for offline use.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
 <style>
@@ -49,6 +49,7 @@ textarea{flex:1;width:100%;resize:none;border:0;outline:0;background:transparent
 .sheet button{min-height:46px;border-radius:10px;font-size:18px;font-weight:700;color:#fff;border:1px solid #111;text-shadow:0 -1px 0 rgba(0,0,0,.5)}
 .del{background:linear-gradient(#ef7d75,#d0352a 50%,#c02a20 51%,#a8221a)}
 .cancel{background:linear-gradient(#777,#444 50%,#383838 51%,#2a2a2a)}
+#home{position:relative}.sync{position:absolute;bottom:10px;left:0;right:0;margin:0;text-align:center;font-size:13px;color:#8a6a3e;pointer-events:none}
 .note-hint{position:absolute;bottom:58px;left:0;right:0;text-align:center;font-size:13px;color:#8a6a3e;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){#editor,#home{animation:in .22s ease-out}@keyframes in{from{opacity:.4;transform:translateX(12px)}}}
 </style>
@@ -62,6 +63,7 @@ textarea{flex:1;width:100%;resize:none;border:0;outline:0;background:transparent
       <div class="side r"><button class="btn" id="add" aria-label="New note" style="font-size:20px">＋</button></div>
     </header>
     <div class="paper"><ul id="list"></ul><p class="empty" id="empty" hidden>No notes yet. Tap ＋ to start one.</p></div>
+    <p class="sync" id="sync" aria-live="polite"></p>
   </section>
 
   <section id="editor">
@@ -91,6 +93,8 @@ const KEY='legalpad-notes-v1';
 const $=id=>document.getElementById(id);
 const app=$('app'),list=$('list'),text=$('text');
 let notes=[],cur=null;
+let db=null,base='',seeded=false,loadTimer=0;
+const dirty=new Set(),timers={},writing={},again={};
 
 const sample=()=>{const n=Date.now();return[
   {id:'s1',text:'Grocery list\nEggs\nCoffee beans\nLemons\nBread from the bakery',t:n-36e5*3},
@@ -102,6 +106,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(notes))}catch(e){}};
 const title=n=>(n.text.split('\n').find(l=>l.trim())||'New Note').trim();
 const sorted=()=>notes.slice().sort((a,b)=>b.t-a.t);
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status=s=>{$('sync').textContent=s};
 
 const short=t=>{const d=new Date(t),now=new Date();
   if(d.toDateString()===now.toDateString())return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -110,7 +115,7 @@ const short=t=>{const d=new Date(t),now=new Date();
   return d.toLocaleDateString([],{month:'short',day:'numeric'})};
 
 function renderList(){
-  const s=sorted();
+  const s=sorted().filter(n=>n.text.trim()||n===cur);
   list.innerHTML=s.map(n=>`<li><button data-id="${esc(n.id)}"><span class="t">${esc(title(n))}</span><span class="d">${esc(short(n.t))}</span></button></li>`).join('');
   $('empty').hidden=s.length>0;
   $('count').textContent=s.length?`(${s.length})`:'';
@@ -122,10 +127,9 @@ function open(id){
   cur=notes.find(n=>n.id===id);if(!cur)return home();
   app.classList.add('editing');
   text.value=cur.text;
-  head();grow();
-  const s=sorted(),i=s.indexOf(cur);
-  $('prev').disabled=i<=0;$('next').disabled=i>=s.length-1;
+  head();grow();arrows();
 }
+function arrows(){const s=sorted(),i=s.indexOf(cur);$('prev').disabled=i<=0;$('next').disabled=i>=s.length-1}
 
 function head(){
   $('etitle').textContent=cur.text.trim()?title(cur):'New Note';
@@ -135,14 +139,81 @@ function head(){
 }
 
 function home(){
-  if(cur&&!cur.text.trim()){notes=notes.filter(n=>n!==cur);save()}
+  if(cur&&!cur.text.trim()){const id=cur.id;notes=notes.filter(n=>n!==cur);save();push(id)}
   cur=null;app.classList.remove('editing');$('done').hidden=true;renderList();
 }
 
-$('add').onclick=()=>{const n={id:'n'+Date.now(),text:'',t:Date.now()};notes.push(n);save();open(n.id);text.focus()};
+/* ---- sync: one private document per note under data/users/<id> ---- */
+function push(id,wait=600){
+  if(!db)return;
+  dirty.add(id);status('Syncing…');
+  clearTimeout(timers[id]);timers[id]=setTimeout(()=>write(id),wait);
+}
+async function write(id){
+  if(writing[id]){again[id]=true;return}
+  writing[id]=true;
+  const n=notes.find(x=>x.id===id),ref=db.doc(base+'/'+id);
+  let ok=true;
+  try{if(n&&n.text.trim())await ref.set({text:n.text,t:n.t});else await ref.delete()}
+  catch(e){ok=false}
+  writing[id]=false;
+  if(again[id]){again[id]=false;return write(id)}
+  if(ok){dirty.delete(id);if(!dirty.size)status('Synced')}
+  else{status('Offline — saved on this device');push(id,5000)}
+}
+
+function migrate(remote){
+  const empty=!remote.size;
+  for(const n of notes){
+    if(!n.text.trim())continue;
+    const r=remote.get(n.id);
+    if(r){if(n.t>(+r.t||0))push(n.id);continue}
+    if(!empty&&/^s\d$/.test(n.id))continue; // sample notes don't join an account that already has notes
+    push(n.id);
+  }
+}
+
+function apply(snap){
+  clearTimeout(loadTimer);
+  const live=!(snap.metadata&&snap.metadata.fromCache);
+  const remote=new Map(snap.docs.map(d=>[d.id,d.data()]));
+  if(live&&!seeded){seeded=true;migrate(remote)}
+  for(const [id,r] of remote){
+    if(dirty.has(id))continue;
+    const rt=+r.t||0,rtext=typeof r.text==='string'?r.text:'';
+    const n=notes.find(x=>x.id===id);
+    if(!n)notes.push({id,text:rtext,t:rt});
+    else if(rt>n.t){
+      n.text=rtext;n.t=rt;
+      if(n===cur){const a=text.selectionStart,b=text.selectionEnd;text.value=rtext;
+        if(document.activeElement===text)text.setSelectionRange(Math.min(a,rtext.length),Math.min(b,rtext.length));head();grow()}
+    }
+  }
+  if(live&&seeded)notes=notes.filter(n=>remote.has(n.id)||dirty.has(n.id)||(n===cur&&!n.text.trim()));
+  save();
+  if(cur&&!notes.includes(cur)){cur=null;home()}
+  else if(cur)arrows();else renderList();
+  if(live&&!dirty.size)status('Synced');
+}
+
+(async()=>{
+  const c=window.claude;
+  if(!c||!c.use){status('Saved on this device only');return}
+  status('Connecting…');
+  try{
+    const [d,u]=await Promise.all([c.use('db'),c.use('user')]);
+    const uid=d&&u?await u.id():null;
+    if(!uid){status('Sign in to sync — saved on this device');return}
+    db=d;base='data/users/'+uid;
+    loadTimer=setTimeout(()=>status('Sync is slow — saved on this device'),10000);
+    db.collection(base).onSnapshot(apply,()=>{clearTimeout(loadTimer);status('Not syncing — saved on this device')});
+  }catch(e){status('Not syncing — saved on this device')}
+})();
+
+$('add').onclick=()=>{const n={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),text:'',t:Date.now()};notes.push(n);save();open(n.id);text.focus()};
 list.onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.id)};
 $('back').onclick=home;
-text.oninput=()=>{cur.text=text.value;cur.t=Date.now();save();head();grow()};
+text.oninput=()=>{cur.text=text.value;cur.t=Date.now();save();head();grow();push(cur.id)};
 text.onfocus=()=>$('done').hidden=false;
 text.onblur=()=>$('done').hidden=true;
 $('done').onclick=()=>text.blur();
@@ -152,7 +223,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(cur.text);$(
 $('trash').onclick=()=>$('sheet').classList.add('on');
 $('cancel').onclick=()=>$('sheet').classList.remove('on');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('on')};
-$('confirm').onclick=()=>{const s=sorted(),i=s.indexOf(cur);notes=notes.filter(n=>n!==cur);save();$('sheet').classList.remove('on');
+$('confirm').onclick=()=>{const s=sorted(),i=s.indexOf(cur),id=cur.id;notes=notes.filter(n=>n!==cur);save();push(id,0);$('sheet').classList.remove('on');
   const nx=s[i+1]||s[i-1];if(nx){cur=null;open(nx.id)}else{cur=null;home()}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('sheet').classList.contains('on'))$('sheet').classList.remove('on');else if(cur&&document.activeElement!==text)home()}});
 new ResizeObserver(()=>{if(cur)grow()}).observe($('epaper'));

@@ -9,6 +9,7 @@ It's one self-contained `index.html` with no build step and no dependencies apar
 - Notes list: each note's first line as its title, last-edited time, note count, ＋ to add
 - Editor on ruled paper, with the date and time at the top and a Done button while typing
 - Previous and next note, copy, and delete with a confirm sheet
-- Notes save as you type in the browser's `localStorage`. They stay on one browser and don't sync across devices.
+- Sync across devices: when opened as a Claude artifact while signed in, each note is saved as its own private record under `data/users/<id>` in the artifact database. A note with a newer edit replaces the older copy, and changes appear live on other open devices.
+- Offline copy: notes also stay in the browser's `localStorage`. With no Claude sign-in (for example, opening the file directly), the app works on that device only.
 
 The live prototype is published as a private Claude artifact.
