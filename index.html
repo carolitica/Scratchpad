@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal pad notes</title>
+<meta name="claude:search" content="A skeuomorphic notes app styled like a yellow legal pad, in the spirit of early smartphone notes apps. Create, edit, browse and delete notes written in a marker-style handwriting font on ruled yellow paper with a red margin, under a glossy tan toolbar. Notes are saved in this browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#2b2622,#141110);--paper:#fdf29a;--rule:#b9c7d6;--margin:#e8a0a0;--ink:#3a2a1e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);font:16px/1.4 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;display:flex;justify-content:center;overflow:hidden}
+#app{position:relative;width:100%;max-width:440px;height:100%;display:flex;flex-direction:column;background:var(--paper);box-shadow:0 0 40px rgba(0,0,0,.5);overflow:hidden}
+header,footer{flex:none;display:flex;align-items:center;gap:8px;padding:8px 8px;color:#fff;background:linear-gradient(#cdb48d,#a8875a 50%,#9a7a4d 51%,#8b6b40);border-bottom:1px solid #5e4527;position:relative;z-index:2}
+footer{border-top:1px solid #5e4527;border-bottom:0;justify-content:space-around;padding:6px 8px}
+header h1{flex:1;margin:0;text-align:center;font-size:20px;font-weight:700;text-shadow:0 -1px 0 rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side{width:88px;display:flex}
+.side.r{justify-content:flex-end}
+button{font:inherit;cursor:pointer}
+.btn{min-height:34px;min-width:44px;padding:0 12px;border-radius:6px;border:1px solid #5b4223;color:#fff;font-size:14px;font-weight:700;text-shadow:0 -1px 0 rgba(0,0,0,.4);background:linear-gradient(#bfa27a,#9b7a4c 50%,#8a6a3e 51%,#7c5d33);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 0 rgba(255,255,255,.25)}
+.btn:active{background:linear-gradient(#8a6a3e,#6d5029)}
+.btn.blue{background:linear-gradient(#8fb2e6,#4f7fd0 50%,#3d6ec4 51%,#3561b0);border-color:#284a86}
+.back{position:relative;margin-left:10px;padding-left:8px;border-left:0;border-radius:0 6px 6px 0}
+.back::before{content:"";position:absolute;left:-11px;top:4px;width:24px;height:24px;transform:rotate(45deg) scale(.88,.88);border-left:1px solid #5b4223;border-bottom:1px solid #5b4223;border-radius:0 0 0 5px;background:linear-gradient(135deg,#a78a60,#7c5d33);z-index:-1}
+.icon{background:none;border:0;box-shadow:none;min-width:44px;min-height:40px;display:grid;place-items:center;color:#fff;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.45))}
+.icon svg{width:24px;height:24px;fill:currentColor}
+.icon:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid #3d6ec4;outline-offset:2px}
+.paper{flex:1;overflow-y:auto;font-family:"Patrick Hand","Marker Felt","Comic Sans MS",cursive;color:var(--ink);font-size:22px;line-height:32px;background:linear-gradient(90deg,transparent 38px,var(--margin) 38px,var(--margin) 39px,transparent 39px,transparent 42px,var(--margin) 42px,var(--margin) 43px,transparent 43px),repeating-linear-gradient(transparent 0 31px,var(--rule) 31px 32px);background-color:var(--paper);background-attachment:local}
+#list{list-style:none;margin:0;padding:0}
+#list li button{display:flex;width:100%;align-items:baseline;gap:8px;height:32px;padding:0 14px 0 52px;background:none;border:0;color:inherit;font:inherit;text-align:start}
+#list li button:hover{background:rgba(255,255,255,.25)}
+#list .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .d{font-size:16px;color:#8a6a3e;flex:none}
+#list .d::after{content:" ›";font-size:20px}
+.empty{padding:32px 20px 0 52px;color:#8a6a3e}
+#home,#editor{display:flex;flex-direction:column;flex:1;min-height:0}#editor{display:none}
+.meta{display:flex;justify-content:space-between;padding:0 14px 0 52px;height:32px;font-size:17px;color:#8a6a3e}
+textarea{flex:1;width:100%;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;line-height:32px;padding:0 14px 32px 52px;margin:0;overflow:hidden}
+#editor .paper{display:flex;flex-direction:column}
+#app.editing #home{display:none}#app.editing #editor{display:flex}
+.count{font-size:13px;opacity:.9;font-weight:400}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:5}
+.sheet.on{display:flex}
+.sheet div{width:100%;padding:16px;background:linear-gradient(rgba(60,60,70,.92),rgba(25,25,35,.96));border-top:1px solid #000;display:grid;gap:10px}
+.sheet button{min-height:46px;border-radius:10px;font-size:18px;font-weight:700;color:#fff;border:1px solid #111;text-shadow:0 -1px 0 rgba(0,0,0,.5)}
+.del{background:linear-gradient(#ef7d75,#d0352a 50%,#c02a20 51%,#a8221a)}
+.cancel{background:linear-gradient(#777,#444 50%,#383838 51%,#2a2a2a)}
+.note-hint{position:absolute;bottom:58px;left:0;right:0;text-align:center;font-size:13px;color:#8a6a3e;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#editor,#home{animation:in .22s ease-out}@keyframes in{from{opacity:.4;transform:translateX(12px)}}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="home">
+    <header>
+      <div class="side"></div>
+      <h1>Notes <span class="count" id="count"></span></h1>
+      <div class="side r"><button class="btn" id="add" aria-label="New note" style="font-size:20px">＋</button></div>
+    </header>
+    <div class="paper"><ul id="list"></ul><p class="empty" id="empty" hidden>No notes yet. Tap ＋ to start one.</p></div>
+  </section>
+
+  <section id="editor">
+    <header>
+      <div class="side"><button class="btn back" id="back">Notes</button></div>
+      <h1 id="etitle">New note</h1>
+      <div class="side r"><button class="btn blue" id="done" hidden>Done</button></div>
+    </header>
+    <div class="paper" id="epaper">
+      <div class="meta"><span id="eday"></span><span id="etime"></span></div>
+      <textarea id="text" aria-label="Note text" spellcheck="true"></textarea>
+    </div>
+    <footer>
+      <button class="icon" id="prev" aria-label="Previous note"><svg viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8 1.5-1.5L10 12l7-6.5z"/></svg></button>
+      <button class="icon" id="copy" aria-label="Copy note"><svg viewBox="0 0 24 24"><path d="M3 5h14v14H3zM5 7v10h10V7zm14-4H7V1h14v16h-2z"/></svg></button>
+      <button class="icon" id="trash" aria-label="Delete note"><svg viewBox="0 0 24 24"><path d="M9 2h6l1 2h5v2H3V4h5zM5 8h14l-1.2 14H6.2zm4 2v10h1.6V10zm4.4 0v10H15V10z"/></svg></button>
+      <button class="icon" id="next" aria-label="Next note"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8L7 18.5 14 12 7 5.5z"/></svg></button>
+    </footer>
+  </section>
+
+  <div class="sheet" id="sheet"><div><button class="del" id="confirm">Delete Note</button><button class="cancel" id="cancel">Cancel</button></div></div>
+</div>
+
+<script>
+{
+const KEY='legalpad-notes-v1';
+const $=id=>document.getElementById(id);
+const app=$('app'),list=$('list'),text=$('text');
+let notes=[],cur=null;
+
+const sample=()=>{const n=Date.now();return[
+  {id:'s1',text:'Grocery list\nEggs\nCoffee beans\nLemons\nBread from the bakery',t:n-36e5*3},
+  {id:'s2',text:'Ideas for the weekend\nBike the river trail\nTry the new taco place',t:n-864e5*2},
+  {id:'s3',text:'Call the dentist Tuesday',t:n-864e5*6}]};
+
+try{notes=JSON.parse(localStorage.getItem(KEY))||sample()}catch(e){notes=sample()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(notes))}catch(e){}};
+const title=n=>(n.text.split('\n').find(l=>l.trim())||'New Note').trim();
+const sorted=()=>notes.slice().sort((a,b)=>b.t-a.t);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const short=t=>{const d=new Date(t),now=new Date();
+  if(d.toDateString()===now.toDateString())return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  const y=new Date(now);y.setDate(now.getDate()-1);
+  if(d.toDateString()===y.toDateString())return'Yesterday';
+  return d.toLocaleDateString([],{month:'short',day:'numeric'})};
+
+function renderList(){
+  const s=sorted();
+  list.innerHTML=s.map(n=>`<li><button data-id="${esc(n.id)}"><span class="t">${esc(title(n))}</span><span class="d">${esc(short(n.t))}</span></button></li>`).join('');
+  $('empty').hidden=s.length>0;
+  $('count').textContent=s.length?`(${s.length})`:'';
+}
+
+function grow(){text.style.height='auto';text.style.height=Math.max(text.scrollHeight,$('epaper').clientHeight-32)+'px'}
+
+function open(id){
+  cur=notes.find(n=>n.id===id);if(!cur)return home();
+  app.classList.add('editing');
+  text.value=cur.text;
+  head();grow();
+  const s=sorted(),i=s.indexOf(cur);
+  $('prev').disabled=i<=0;$('next').disabled=i>=s.length-1;
+}
+
+function head(){
+  $('etitle').textContent=cur.text.trim()?title(cur):'New Note';
+  const d=new Date(cur.t);
+  $('eday').textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+  $('etime').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+}
+
+function home(){
+  if(cur&&!cur.text.trim()){notes=notes.filter(n=>n!==cur);save()}
+  cur=null;app.classList.remove('editing');$('done').hidden=true;renderList();
+}
+
+$('add').onclick=()=>{const n={id:'n'+Date.now(),text:'',t:Date.now()};notes.push(n);save();open(n.id);text.focus()};
+list.onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.id)};
+$('back').onclick=home;
+text.oninput=()=>{cur.text=text.value;cur.t=Date.now();save();head();grow()};
+text.onfocus=()=>$('done').hidden=false;
+text.onblur=()=>$('done').hidden=true;
+$('done').onclick=()=>text.blur();
+const step=k=>{const s=sorted(),i=s.indexOf(cur);if(s[i+k])open(s[i+k].id)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(cur.text);$('etitle').textContent='Copied';setTimeout(head,900)}catch(e){}};
+$('trash').onclick=()=>$('sheet').classList.add('on');
+$('cancel').onclick=()=>$('sheet').classList.remove('on');
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('on')};
+$('confirm').onclick=()=>{const s=sorted(),i=s.indexOf(cur);notes=notes.filter(n=>n!==cur);save();$('sheet').classList.remove('on');
+  const nx=s[i+1]||s[i-1];if(nx){cur=null;open(nx.id)}else{cur=null;home()}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('sheet').classList.contains('on'))$('sheet').classList.remove('on');else if(cur&&document.activeElement!==text)home()}});
+new ResizeObserver(()=>{if(cur)grow()}).observe($('epaper'));
+
+renderList();
+}
+</script>
+</body>
+</html>
